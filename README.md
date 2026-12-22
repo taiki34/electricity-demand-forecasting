@@ -1,69 +1,47 @@
 # Electricity Demand Forecasting with a Heterogeneous Ensemble
 
-This university machine-learning project forecasts Spain's next-hour electricity demand from hourly energy and weather data covering 2015 to 2018.
+Four-person UPF machine-learning project by Didac Bustamante, Nil Castaño, Taiki Causton and Joan Garcia Almenara.
 
-The main objective was not only to obtain a low test error, but to build a forecasting workflow that respects time order and avoids target leakage.
+We forecast Spain's hourly electricity demand from historical electricity and weather data covering 2015–2018. At each forecast origin, we use only load and weather observations available through the preceding hour.
 
-**Project status:** complete  
-**Main notebook:** [`electricity_demand_forecasting.ipynb`](electricity_demand_forecasting.ipynb)
-
-## Authors
-
-This was a four-person UPF project by Didac Bustamante, Nil Castaño, Taiki Causton, and Joan Garcia Almenara.
+[Main notebook](electricity_demand_forecasting.ipynb)
 
 ## Method
 
-- Cleaned and merged hourly electricity and weather data.
-- Used a chronological 70/15/15 train-validation-test split.
-- Compared every model with a previous-day seasonal-naive forecast.
-- Created lag features at 1, 24, and 168 hours.
-- Applied `shift(1)` before 24-hour rolling statistics.
-- Added calendar, holiday, previous-day price, and nonlinear temperature features.
-- Used `TimeSeriesSplit` for hyperparameter searches where tuning was required.
-- Compared regularised linear models, KNN, Linear SVR, Random Forest, Gradient Boosting, XGBoost, MLP, and ensemble forecasts.
+- Merge hourly electricity and historical weather observations, retaining the time-zone information and treating missing observations using past information.
+- Construct load lags, shifted rolling statistics, calendar features, holidays, previous-day prices and lagged weather features.
+- Use chronological 70/15/15 training, validation and test splits and time-series cross-validation for hyperparameter tuning.
+- Compare last-hour, previous-day and previous-week naive baselines with regularised regression, KNN, linear SVR, Random Forest, Gradient Boosting, XGBoost, MLP and weighted ensembles.
+- Select the forecasting strategy and ensemble weights using validation results. Refit the base models on the combined development period before evaluating the held-out test period.
 
-## Main result
+## Results
 
-| Model | Test RMSE MWh | Test MAE MWh | Test MAPE | Test R-squared |
+| Model | Test RMSE (MWh) | Test MAE (MWh) | Test MAPE | Test R² |
 |---|---:|---:|---:|---:|
-| Seasonal naive | 3,627.7 | - | - | - |
-| Random Forest | **534.5** | **352.6** | **1.22%** | **0.9864** |
-| Optimised ensemble | 535.6 | 360.4 | 1.25% | 0.9863 |
-| XGBoost | 547.8 | 374.6 | 1.29% | 0.9857 |
+| Optimised ensemble | **512.3** | **331.8** | **1.14%** | **0.9875** |
+| Random Forest | 528.5 | 341.8 | 1.18% | 0.9867 |
+| XGBoost | 534.2 | 354.7 | 1.22% | 0.9864 |
+| Last-hour naive | 1,390.0 | 1,048.8 | 3.69% | 0.9080 |
+| Previous-day naive | 3,623.9 | 2,532.5 | 8.75% | 0.3744 |
 
-Random Forest had the lowest test RMSE. The optimised ensemble was almost identical but did not improve on the strongest individual model, which is an important limitation rather than a result to hide.
+The validation-selected optimised ensemble attained the lowest reported test RMSE. The evaluation is rolling one-step-ahead, so realised load becomes available before the next forecast is made.
 
-## Repository structure
+## Data and reproduction
 
-```text
-.
-├── electricity_demand_forecasting.ipynb
-├── data
-│   └── README.md
-├── .gitignore
-└── requirements.txt
-```
-
-## Data
-
-The notebook expects `energy_dataset.csv` and `weather_features.csv` inside `data/raw/`. The data are not redistributed in this repository. See [`data/README.md`](data/README.md) for the expected files and source.
-
-## Run locally
+The dataset files `energy_dataset.csv` and `weather_features.csv` are expected in `data/raw/`. See [the data instructions](data/README.md).
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-jupyter lab
+DEMAND_DATA_DIR=data/raw jupyter lab
 ```
 
-Open `electricity_demand_forecasting.ipynb` and run the cells from top to bottom.
-
-The full run includes cross-validated searches for several models and may take time on a laptop. The committed notebook retains the verified outputs so the analysis can be reviewed directly on GitHub.
+Open `electricity_demand_forecasting.ipynb` and run the cells in order. The full model search may take time on a laptop.
 
 ## Limitations
 
-- Weather observations from five large cities are only a proxy for national conditions.
-- Random Forest and XGBoost show a larger train-validation gap than the regularised linear models.
-- The test period is one historical segment, so results may change under later structural shifts.
-- The project forecasts one hour ahead and does not evaluate longer horizons.
+- Weather observations from five cities approximate national weather conditions, and are lagged because genuine weather forecasts are unavailable.
+- Later population weights are used to aggregate weather measurements.
+- The test set covers one historical period, and performance may change under structural shifts.
+- The analysis evaluates rolling one-hour-ahead forecasts.
